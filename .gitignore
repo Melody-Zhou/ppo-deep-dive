@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.uv/
+.ipynb_checkpoints/
+experiments/
+figures/
+runs/
+wandb/
+lightning_logs/
+*.pt
+*.pth
+*.mp4
+*.gif
+.DS_Store
+
+# 本地笔记与文档（暂不纳入版本管理）
+tmp_ppo_notes/
+docs/
