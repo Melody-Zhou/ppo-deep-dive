@@ -19,3 +19,9 @@ lightning_logs/
 # 本地笔记与文档（暂不纳入版本管理）
 tmp_ppo_notes/
 docs/
+
+# 本地像素 PPO 验证代码（FlappyBird 管线验证，不进入公开仓库）
+ppo/flappybird/
+scripts/smoke_pixel_envs.py
+scripts/visualize_flappybird.py
+tests/test_flappybird_validation.py

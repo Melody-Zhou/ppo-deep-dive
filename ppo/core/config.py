@@ -88,3 +88,36 @@ class PPOConfig:
             )
         if self.target_kl is not None and self.target_kl <= 0.0:
             raise ValueError("target_kl must be positive or None")
+
+
+@dataclass
+class PixelPPOConfig(PPOConfig):
+    """PPO configuration for pixel observations with frame preprocessing."""
+
+    env_id: str = ""
+    gamma: float = 0.99
+    gae_lambda: float = 0.95
+    lr: float = 2.5e-4
+    minibatch_size: int = 256
+    total_timesteps: int = 1_000_000
+    eval_every: int = 50
+    eval_episodes: int = 5
+    frame_size: int = 84
+    frame_stack: int = 4
+    frame_skip: int = 4
+
+    @property
+    def obs_shape(self) -> tuple[int, int, int]:
+        return (self.frame_stack, self.frame_size, self.frame_size)
+
+    def validate(self) -> None:
+        super().validate()
+        if not isinstance(self.frame_size, int) or self.frame_size < 36:
+            raise ValueError(
+                "frame_size must be an integer >= 36 for the CNN backbone, "
+                f"got {self.frame_size!r}"
+            )
+        for name in ("frame_stack", "frame_skip"):
+            value = getattr(self, name)
+            if not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer, got {value!r}")
