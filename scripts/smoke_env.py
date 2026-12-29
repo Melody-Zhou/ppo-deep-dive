@@ -7,7 +7,7 @@
 - terminated vs truncated 的实际行为
 - Gymnasium 单环境与 SyncVectorEnv 的 auto-reset / final_observation 行为
 
-LunarLander 为可选项，需要安装 gymnasium[box2d]。
+LunarLander 需要 gymnasium[box2d]，本项目已将其列入依赖。
 """
 
 import gymnasium as gym

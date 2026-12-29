@@ -2,7 +2,7 @@
 
 ## Project overview
 
-`ppo-deep-dive` is an educational, from-scratch PPO repository. The current public release implements a minimal single-file PPO on `CartPole-v1` in `ppo/ppo_cartpole.py`, with tests in `tests/` and reproducible experimentation/plotting/rendering helpers in `scripts/`.
+`ppo-deep-dive` is an educational, from-scratch PPO repository. It includes a minimal single-file PPO on `CartPole-v1` in `ppo/ppo_cartpole.py` and a modular, vectorized PPO on `LunarLander-v3` in `ppo/core/` + `ppo/lunarlander/`, with tests in `tests/` and reproducible experimentation/plotting/rendering helpers in `scripts/`.
 
 The Chinese companion notes live outside version control in the local workspace and are published on the WeChat official account and CSDN. The CartPole code note links directly to `ppo/ppo_cartpole.py`.
 
@@ -13,7 +13,7 @@ Treat `ppo/ppo_cartpole.py` as a published teaching artifact:
 - Do **not** rename or move it without explicit approval; the published note links to this path.
 - Do not silently change `Config` defaults, CLI flags, public function names/signatures, checkpoint keys, experiment names, or output schemas (`history.json`, `summary.json`, `eval.json`).
 - Preserve algorithm semantics and RNG behavior unless a change is explicitly requested and verified: fresh-reset rollout collection, `terminated` vs `truncated` bootstrap rules, GAE/MC returns, PPO-clip loss, and evaluation conventions.
-- Future environments or refactors should add new modules alongside this file rather than breaking or replacing the CartPole entry point.
+- Future environments or refactors should add new modules alongside this file rather than breaking or replacing the CartPole entry point. LunarLander code lives in `ppo/core/` and `ppo/lunarlander/train.py`.
 
 ## Environment and commands
 
@@ -29,7 +29,28 @@ uv run python ppo/ppo_cartpole.py --dry-run
 uv run python ppo/ppo_cartpole.py --total-timesteps 1024 --steps 512 \
   --max-episode-steps 50 --out-dir runs/smoke --quiet
 
-# Full experiment workflow
+# LunarLander vectorized baseline (2M steps per seed)
+uv run python ppo/lunarlander/train.py --seed 1 --total-timesteps 2000000 \
+  --eval-every 200 --eval-episodes 50 --out-dir runs/lunarlander_seed1
+uv run python scripts/visualize_lunarlander.py \
+  --checkpoint runs/lunarlander_seed1/checkpoint.pt --output lunarlander_eval.gif
+uv run python scripts/compare_cartpole.py \
+  --checkpoint experiments/final/baseline/seed_1/checkpoint.pt \
+  --output cartpole_compare.gif
+uv run python scripts/compare_lunarlander.py \
+  --checkpoint experiments/lunarlander_final/baseline/seed_1/checkpoint.pt \
+  --output lunarlander_compare.gif
+
+# LunarLander multi-seed baseline and ablation workflow
+uv run python scripts/run_lunarlander_experiments.py \
+  --experiments baseline,single_env,wrong_final_obs,no_norm_adv,no_anneal_lr \
+  --seeds 1,2,3 --out-dir experiments/lunarlander_final --jobs 3
+uv run python scripts/evaluate_lunarlander_experiments.py \
+  --data-dir experiments/lunarlander_final --episodes 100
+uv run python scripts/plot_lunarlander.py \
+  --data-dir experiments/lunarlander_final --out-dir experiments/lunarlander_final/figures
+
+# Full CartPole experiment workflow
 uv run python scripts/run_experiments.py \
   --experiments random,baseline,no_clip,entropy_0,epochs_1,epochs_10,adv_mode_return,raw_return,gae_lambda_0,gae_lambda_1,value_target_mc \
   --seeds 1,2,3 --total-timesteps 100000 --eval-episodes 100 \
@@ -46,7 +67,7 @@ uv run python scripts/visualize_cartpole.py \
 
 ## Code conventions
 
-- Imports use `ppo.ppo_cartpole` (for example, `from ppo.ppo_cartpole import Config, train`).
+- Imports use `ppo.ppo_cartpole` for CartPole and `ppo.core.*` / `ppo.lunarlander.*` for the modular implementation.
 - Keep experiment scripts CartPole-specific only where required; artifact paths, plot filenames, and CLI inputs must stay generic and configurable.
 - Do not hard-code note-specific paths (`tmp_ppo_notes/...`) or numbered figure filenames into public code.
 - Add or update tests for behavioral changes; run `uv run pytest -q` (or `python -m pytest -q` in the active environment) before reporting completion.
@@ -58,7 +79,7 @@ The following are local workspace material and are ignored by git; do not stage 
 
 - `docs/` (including the archived development plan and experiment/debug notes)
 - `tmp_ppo_notes/` (Chinese notes, images, and cover assets)
-- `experiments/`, `runs/`, `figures/`, checkpoints (`*.pt`), rendered GIFs (`*.gif`), `.venv/`, caches
+- `experiments/`, `runs/`, `figures/`, checkpoints (`*.pt`), rendered GIFs (`*.gif`, except the curated README assets tracked under `assets/`), `.venv/`, caches
 
 ## Git workflow
 

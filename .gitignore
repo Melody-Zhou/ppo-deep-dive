@@ -13,6 +13,7 @@ lightning_logs/
 *.pth
 *.mp4
 *.gif
+!assets/*.gif
 .DS_Store
 
 # 本地笔记与文档（暂不纳入版本管理）

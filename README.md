@@ -2,9 +2,11 @@
 
 <h1>PPO Deep Dive</h1>
 
-<p><strong>From-scratch Proximal Policy Optimization in PyTorch</strong></p>
+<p><strong>From-Scratch Proximal Policy Optimization in PyTorch — CartPole &amp; LunarLander</strong></p>
 
 <p>
+  <a href="#overview">Overview</a> ·
+  <a href="#visual-results">Visual Results</a> ·
   <a href="#notes">Notes</a> ·
   <a href="#setup">Setup</a> ·
   <a href="#usage">Usage</a> ·
@@ -18,18 +20,51 @@
   <img alt="uv" src="https://img.shields.io/badge/uv-managed-261230?style=flat-square">
   <img alt="PyTorch 2.5" src="https://img.shields.io/badge/PyTorch-2.5-EE4C2C?style=flat-square&logo=pytorch&logoColor=white">
   <img alt="Gymnasium 1.4" src="https://img.shields.io/badge/Gymnasium-1.4-0B6E4F?style=flat-square">
+  <img alt="Environments" src="https://img.shields.io/badge/Environments-CartPole--v1%20%7C%20LunarLander--v3-D55E00?style=flat-square">
+  <img alt="Algorithm" src="https://img.shields.io/badge/Algorithm-PPO--clip%20%2B%20GAE-AA4499?style=flat-square">
   <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green?style=flat-square">
 </p>
 
 </div>
 
-## Introduction
+## Overview
 
-This repository contains a from-scratch implementation of **Proximal Policy Optimization (PPO)**, written to make every part of the algorithm readable and reproducible. The current release focuses on **CartPole-v1**: a single-file PPO implementation with rollout collection, generalized advantage estimation (GAE), the PPO-clip objective, value learning, evaluation utilities, and multi-seed ablation scripts.
+This repository contains from-scratch implementations of **Proximal Policy Optimization (PPO)**, written to make every part of the algorithm readable and reproducible. It currently includes a single-file PPO implementation on **CartPole-v1**—with rollout collection, generalized advantage estimation (GAE), the PPO-clip objective, value learning, evaluation utilities, and multi-seed ablation scripts—and a modular, vectorized PPO implementation on **LunarLander-v3** built on top of reusable `ppo/core/` components.
 
 The code is intentionally small and dependency-light. It does not rely on an RL framework: PyTorch handles the networks and optimization, while Gymnasium provides the environment and its API semantics. The accompanying Chinese notes connect the equations to the implementation and to observed Agent behavior.
 
-> **Scope:** CartPole-v1 is the only environment implemented so far. LunarLander and Super Mario Bros. are listed as possible future additions; no compatibility promise is implied yet.
+**Why this repository**
+
+- **From scratch, no RL framework.** PPO-clip, GAE, rollout buffers, advantage normalization, evaluation and checkpointing are implemented directly in PyTorch.
+- **Progressive codebase.** Start with the single-file CartPole implementation to read the whole algorithm end-to-end, then move to the modular and vectorized LunarLander implementation.
+- **Reproducible evidence.** Every main claim is backed by 3-seed experiments, controlled ablations, learning curves, behavior statistics and rendered rollouts.
+
+> **Scope:** CartPole-v1 and LunarLander-v3 are implemented. Super Mario Bros. is a possible future addition; no compatibility promise is implied yet.
+
+### PPO Framework
+
+<p align="center">
+  <img src="assets/ppo_algorithm_flow.png" alt="PPO algorithm framework: rollout sampling, GAE, PPO-clip loss and policy update" width="78%">
+</p>
+<p align="center"><em>Figure 1. PPO algorithm framework: rollout sampling, advantage estimation, PPO-clip loss, optimizer update and policy synchronization.</em></p>
+
+## Visual Results
+
+The side-by-side GIFs compare a uniform random policy (left) with the trained PPO baseline (right) on the same evaluation seed.
+
+### CartPole-v1
+
+<p align="center">
+  <img src="assets/cartpole_compare.gif" alt="Left: random policy on CartPole-v1; right: trained PPO baseline" width="88%">
+</p>
+<p align="center"><em>Figure 2. CartPole-v1 on evaluation seed 0: uniform random policy (left; 18 steps, return 18.00) vs. trained PPO baseline (right; 500 steps, return 500.00).</em></p>
+
+### LunarLander-v3
+
+<p align="center">
+  <img src="assets/lunarlander_compare.gif" alt="Left: random policy on LunarLander-v3; right: trained PPO baseline" width="88%">
+</p>
+<p align="center"><em>Figure 3. LunarLander-v3 on evaluation seed 0: uniform random policy (left; 66 steps, return -189.96) vs. trained PPO baseline (right; 361 steps, return 283.57).</em></p>
 
 ## Notes
 
@@ -39,6 +74,7 @@ The Chinese notes are published on my WeChat official account and CSDN. The link
 |:---:|------|---------|:----:|
 | 1 | 零基础学习 PPO 强化学习算法（一）：算法原理（以超级玛丽游戏为例） | Policy gradient, return-to-go, baseline, Actor-Critic, GAE, importance sampling, PPO-clip | Coming soon |
 | 2 | 零基础学习 PPO 强化学习算法（二）：代码实现（CartPole 篇） | Code walkthrough, experiments, and Agent behavior analysis | Coming soon |
+| 3 | 零基础学习 PPO 强化学习算法（三）：代码实现（LunarLander 篇） | Vectorized PPO, auto-reset and final_obs, modular training | Coming soon |
 
 ## Setup
 
@@ -48,7 +84,7 @@ Prerequisites:
 
 - Python 3.10–3.12 (uv can provide or select a compatible interpreter)
 - [uv](https://docs.astral.sh/uv/)
-- CartPole is CPU-friendly; a CUDA GPU is optional
+- CartPole and LunarLander are CPU-friendly; a CUDA GPU is optional
 
 ```bash
 git clone https://github.com/Melody-Zhou/ppo-deep-dive.git
@@ -62,7 +98,7 @@ Run the environment smoke test:
 uv run python scripts/smoke_env.py
 ```
 
-The smoke test checks PyTorch/Gymnasium versions, CartPole and LunarLander spaces, CartPole random-policy return, `terminated` vs `truncated`, and Gymnasium vector-environment behavior. LunarLander is optional for this release; without `gymnasium[box2d]` its probe prints an error while the CartPole checks still run.
+The smoke test checks PyTorch/Gymnasium versions, CartPole and LunarLander spaces, random-policy CartPole return, `terminated` vs `truncated`, and Gymnasium vector-environment behavior. Box2D support for LunarLander is included in the project dependencies.
 
 ## Usage
 
@@ -92,33 +128,47 @@ uv run python ppo/ppo_cartpole.py \
   --out-dir runs/smoke --quiet
 ```
 
+### Train a LunarLander policy
+
+```bash
+uv run python ppo/lunarlander/train.py \
+  --seed 1 \
+  --total-timesteps 2000000 \
+  --eval-every 200 \
+  --eval-episodes 50 \
+  --out-dir runs/lunarlander_seed1
+```
+
+The LunarLander entry point uses `SyncVectorEnv` with same-step auto-reset, a `(T, N)` `RolloutBuffer`, and the reusable modules in `ppo/core/`. Its default configuration matches the baseline used for the visual comparison above.
+
 ### Render a trained policy
 
 ```bash
 uv run python scripts/visualize_cartpole.py \
   --checkpoint experiments/final/baseline/seed_1/checkpoint.pt \
   --output baseline_eval.gif
+
+uv run python scripts/visualize_lunarlander.py \
+  --checkpoint runs/lunarlander_seed1/checkpoint.pt \
+  --output lunarlander_eval.gif
+
+# Side-by-side comparisons: random policy vs. checkpoint policy
+uv run python scripts/compare_cartpole.py \
+  --checkpoint experiments/final/baseline/seed_1/checkpoint.pt \
+  --output cartpole_compare.gif
+
+uv run python scripts/compare_lunarlander.py \
+  --checkpoint experiments/lunarlander_final/baseline/seed_1/checkpoint.pt \
+  --output lunarlander_compare.gif
 ```
 
-The renderer supports both deterministic (argmax) and sampled actions (`--sample`), as well as a random-policy baseline (`--random`). Training, evaluation, and rendering are deliberately separated.
+The renderers support deterministic (argmax) and sampled actions (`--sample`), as well as random-policy rendering (`--random`). Training, evaluation, and rendering are deliberately separated.
 
 ## Experiments
 
-`scripts/run_experiments.py` runs the CartPole PPO baseline, the random-policy baseline, and the ablation configurations used in the notes. Every run gets its own `seed_<seed>` directory and the top-level `summary.json` aggregates the results.
+Experiment runners, evaluators and plotting scripts are included for reproducibility. The full experiment settings, ablation tables, learning curves and behavior analysis are documented in the accompanying Chinese notes.
 
-| Configuration | Change from default PPO |
-|---------------|--------------------------|
-| `random` | Uniform random policy baseline (no training) |
-| `baseline` | Default PPO configuration |
-| `no_clip` | `use_clip=False`: unclipped `ratio * advantages` objective |
-| `entropy_0` | `ent_coef=0.0` |
-| `epochs_1` / `epochs_10` | `update_epochs=1` / `10` |
-| `adv_mode_return` | Policy advantage uses $G_t^{\text{MC}} - V_\phi(s_t)$ |
-| `raw_return` | `adv_mode="raw_return"` and `norm_adv=False`: raw $G_t^{\text{MC}}$ advantage |
-| `gae_lambda_0` / `gae_lambda_1` | `gae_lambda=0.0` / `1.0` |
-| `value_target_mc` | Value network regresses toward $G_t^{\text{MC}}$ |
-
-Reproduce the full multi-seed experiment set:
+### CartPole
 
 ```bash
 uv run python scripts/run_experiments.py \
@@ -128,59 +178,88 @@ uv run python scripts/run_experiments.py \
   --eval-episodes 100 \
   --out-dir experiments/final \
   --jobs 6
-```
 
-Generate the figures:
-
-```bash
 uv run python scripts/plot_experiments.py \
   --data-dir experiments/final \
   --out-dir experiments/final/figures
 ```
 
-The plotter writes four generic outputs to the output directory: `return_curves.png`, `training_diagnostics.png`, `final_behavior.png`, and `evaluation_trajectories.png`. Use `--seeds 1,2,3` to select a subset explicitly; when omitted, the script discovers the seeds shared by all required experiments.
+### LunarLander
 
-Generated artifacts (`experiments/`, `runs/`, `figures/`, checkpoints, and GIFs) are ignored by git and are not required to read or run the code.
+```bash
+uv run python scripts/run_lunarlander_experiments.py \
+  --experiments baseline,single_env,wrong_final_obs,no_norm_adv,no_anneal_lr \
+  --seeds 1,2,3 --out-dir experiments/lunarlander_final --jobs 3
 
-### Reference results
+uv run python scripts/evaluate_lunarlander_experiments.py \
+  --data-dir experiments/lunarlander_final --episodes 100
 
-With 3 seeds, 100k environment steps, and 100 evaluation episodes per evaluation point, the baseline reached `500.0 ± 0.0` mean evaluation return. The `raw_return` configuration collapsed to `208.1 ± 65.0`, while `no_clip` reached `311.5 ± 133.3` with two seeds regressing late in training. The full table and behavior analysis are discussed in the CartPole code note.
+uv run python scripts/plot_lunarlander.py \
+  --data-dir experiments/lunarlander_final \
+  --out-dir experiments/lunarlander_final/figures
+```
+
+Generated artifacts (`experiments/`, `runs/`, `figures/`, checkpoints, and GIFs) are ignored by git and are not required to read or run the code. The curated static figures used by this README live in [`assets/`](./assets).
 
 ## Repository Structure
 
 ```text
 ppo-deep-dive/
+├── assets/                              # Static figures for the README
+│   ├── ppo_algorithm_flow.png
+│   ├── cartpole_compare.gif
+│   └── lunarlander_compare.gif
 ├── ppo/
 │   ├── __init__.py
-│   └── ppo_cartpole.py          # Single-file PPO implementation on CartPole-v1
+│   ├── ppo_cartpole.py                  # Single-file PPO on CartPole-v1
+│   ├── core/                            # Reusable vectorized PPO components
+│   │   ├── config.py
+│   │   ├── models.py
+│   │   ├── envs.py
+│   │   ├── rollout.py
+│   │   ├── buffer.py
+│   │   ├── gae.py
+│   │   ├── losses.py
+│   │   ├── evaluate.py
+│   │   └── utils.py
+│   └── lunarlander/
+│       ├── __init__.py
+│       └── train.py                     # Vectorized LunarLander-v3 training entry
 ├── scripts/
-│   ├── smoke_env.py             # Environment/API smoke checks
-│   ├── run_experiments.py       # Multi-seed baseline and ablation runner
-│   ├── plot_experiments.py      # Generic experiment figures
-│   └── visualize_cartpole.py    # Checkpoint/random-policy GIF renderer
+│   ├── smoke_env.py                     # Environment/API smoke checks
+│   ├── run_experiments.py               # CartPole multi-seed baseline/ablation runner
+│   ├── plot_experiments.py              # Generic CartPole experiment figures
+│   ├── run_lunarlander_experiments.py   # LunarLander multi-seed runner
+│   ├── evaluate_lunarlander_experiments.py  # LunarLander 100-episode evaluation
+│   ├── plot_lunarlander.py              # LunarLander figures
+│   ├── visualize_cartpole.py            # CartPole checkpoint/random GIF renderer
+│   ├── visualize_lunarlander.py         # LunarLander checkpoint/random GIF renderer
+│   ├── compare_cartpole.py              # CartPole random vs. checkpoint side-by-side GIF
+│   └── compare_lunarlander.py           # LunarLander random vs. checkpoint side-by-side GIF
 ├── tests/
 │   ├── conftest.py
 │   ├── test_rollout.py
 │   ├── test_gae.py
 │   ├── test_ppo_loss.py
-│   └── test_infrastructure.py
-├── CLAUDE.md                    # Repository guidance for Claude Code
+│   ├── test_infrastructure.py
+│   └── test_lunarlander_core.py
+├── CLAUDE.md                            # Repository guidance for Claude Code
 ├── LICENSE
-├── pyproject.toml               # Project metadata, dependencies, pytest config
+├── pyproject.toml                       # Project metadata, dependencies, pytest config
 ├── uv.lock
 └── README.md
 ```
 
-Local notes, generated artifacts (`experiments/`, `runs/`, `figures/`), virtual environments, checkpoints, and rendered GIFs are intentionally excluded from version control.
+Local notes, generated artifacts (`experiments/`, `runs/`, `figures/`), virtual environments, checkpoints, and rendered GIFs are intentionally excluded from version control. The curated static figures in `assets/` are tracked so the README renders on a fresh clone.
 
 ## Future Roadmap
 
-The published CartPole article links to [`ppo/ppo_cartpole.py`](./ppo/ppo_cartpole.py), so that file and its public interface will remain stable. Possible follow-up work will be added alongside it rather than by moving or rewriting the article's entry point:
+The published CartPole article links to [`ppo/ppo_cartpole.py`](./ppo/ppo_cartpole.py), so that file and its public interface will remain stable. The LunarLander implementation lives alongside it in `ppo/core/` and `ppo/lunarlander/` rather than replacing the single-file CartPole entry point.
 
-- **LunarLander-v3:** a modular/vectorized continuation with advantage normalization and configuration tooling.
-- **Super Mario Bros.:** pixel-based PPO with frame stacking, reward handling, and a CNN actor-critic.
+- **Completed:** single-file CartPole PPO, modular/vectorized LunarLander PPO.
+- **Possible next step:** pixel-based PPO on Super Mario Bros. with frame stacking, reward handling, and a CNN actor-critic.
 
-These are possibilities, not committed API milestones. The public surface of this repository is deliberately kept small until an environment is actually implemented and verified.
+Further environments, if added, will follow the same pattern: stable existing entry points stay intact while new modules are introduced alongside them.
 
 ## References
 

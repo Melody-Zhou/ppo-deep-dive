@@ -1,13 +1,13 @@
 [project]
 name = "ppo-deep-dive"
 version = "0.1.0"
-description = "From-scratch PPO on CartPole-v1 with reproducible ablation experiments."
+description = "From-scratch PPO in PyTorch: CartPole and LunarLander implementations with reproducible experiments."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
 license = "MIT"
 dependencies = [
     "torch>=2.5.1,<2.6",
-    "gymnasium>=1.4,<1.5",
+    "gymnasium[box2d]>=1.4,<1.5",
     "numpy>=2.0,<3",
     "matplotlib>=3.10,<3.11",
     "pillow>=12,<13",
