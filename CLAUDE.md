@@ -2,7 +2,7 @@
 
 ## Project overview
 
-`ppo-deep-dive` is an educational, from-scratch PPO repository. It includes a minimal single-file PPO on `CartPole-v1` in `ppo/ppo_cartpole.py` and a modular, vectorized PPO on `LunarLander-v3` in `ppo/core/` + `ppo/lunarlander/`, with tests in `tests/` and reproducible experimentation/plotting/rendering helpers in `scripts/`.
+`ppo-deep-dive` is an educational, from-scratch PPO repository. It includes a minimal single-file PPO on `CartPole-v1` in `ppo/ppo_cartpole.py`, a modular, vectorized PPO on `LunarLander-v3` in `ppo/core/` + `ppo/lunarlander/`, and a pixel PPO implementation on Super Mario Bros. World 1-1 in `ppo/core/` + `ppo/mario/`, with tests in `tests/` and reproducible experimentation/plotting/rendering helpers in `scripts/`.
 
 The Chinese companion notes live outside version control in the local workspace and are published on the WeChat official account and CSDN. The CartPole code note links directly to `ppo/ppo_cartpole.py`.
 
@@ -50,6 +50,28 @@ uv run python scripts/evaluate_lunarlander_experiments.py \
 uv run python scripts/plot_lunarlander.py \
   --data-dir experiments/lunarlander_final --out-dir experiments/lunarlander_final/figures
 
+# Super Mario Bros. World 1-1 pixel PPO (dedicated Python 3.13 environment)
+UV_PROJECT_ENVIRONMENT=.venv-mario uv sync --locked --extra mario --python 3.13
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python ppo/mario/train.py \
+  --seed 1 --total-timesteps 1000000 --device cuda --out-dir runs/mario_seed1
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python scripts/run_mario_experiments.py \
+  --experiments baseline --seeds 1,2,3 --total-timesteps 1000000 \
+  --out-dir experiments/mario_final --jobs 3 --device cuda
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python scripts/evaluate_mario_experiments.py \
+  --data-dir experiments/mario_final \
+  --experiments baseline,no_frame_stack,no_reward_shaping --seeds 1,2,3 \
+  --deterministic-episodes 1 --sampled-episodes 20
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python scripts/plot_mario.py \
+  --data-dir experiments/mario_final \
+  --experiments baseline,no_frame_stack,no_reward_shaping --seeds 1,2,3 \
+  --out-dir experiments/mario_final/figures
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python scripts/visualize_mario.py \
+  --checkpoint experiments/mario_final/baseline/seed_1/checkpoint.pt \
+  --output mario_eval.gif
+UV_PROJECT_ENVIRONMENT=.venv-mario uv run --locked --no-sync python scripts/compare_mario.py \
+  --checkpoint experiments/mario_final/baseline/seed_1/checkpoint.pt \
+  --output mario_compare.gif
+
 # Full CartPole experiment workflow
 uv run python scripts/run_experiments.py \
   --experiments random,baseline,no_clip,entropy_0,epochs_1,epochs_10,adv_mode_return,raw_return,gae_lambda_0,gae_lambda_1,value_target_mc \
@@ -64,6 +86,8 @@ uv run python scripts/visualize_cartpole.py \
 
 - Do not hand-edit `uv.lock`; regenerate with `uv lock` when dependencies change.
 - If `uv sync` is unavailable, clearly report that verification used the existing Python environment instead.
+- The `mario` extra is installed only on Python 3.13 (validated on Linux x86_64); keep the default `uv sync --locked` environment aligned with the Python 3.10–3.12 CartPole/LunarLander workflow and use `--extra mario --python 3.13` with `UV_PROJECT_ENVIRONMENT=.venv-mario` for Mario. `uv sync --extra mario` on Python <3.13 intentionally skips the gated Mario packages.
+- `MarioPPOConfig` defaults to `SIMPLE_MOVEMENT`, frame skip/stack 4, score-based reward shaping (`reward_mode="score"`), AsyncVectorEnv (`--no-async-env` switches to SyncVectorEnv), and best deterministic-eval checkpoint selection (`checkpoint.pt` keeps the best `(flag_get, max_x_pos, mean_return)` evaluation).
 
 ## Code conventions
 

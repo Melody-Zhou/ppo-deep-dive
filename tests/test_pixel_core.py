@@ -138,7 +138,7 @@ def test_apply_pixel_wrappers_and_vec_env_final_obs_on_truncation():
         envs.close()
 
 
-from ppo.core.cnn import CNNPolicyNet, CNNValueNet
+from ppo.core.cnn import CNNPolicyNet, CNNValueNet, SharedCNNNet
 
 
 def test_cnn_policy_and_value_output_shapes():
@@ -154,6 +154,34 @@ def test_cnn_policy_and_value_output_shapes():
     assert torch.isfinite(values).all()
 
 
+def test_shared_cnn_shapes_finite_and_policy_value_consistency():
+    torch.manual_seed(0)
+    obs = torch.randn(3, 4, 64, 64)
+    net = SharedCNNNet(obs_shape=(4, 64, 64), n_actions=7)
+    logits = net(obs)
+    values = net.values(obs)
+    joint_logits, joint_values = net.forward_policy_value(obs)
+    assert logits.shape == (3, 7)
+    assert values.shape == (3,)
+    assert joint_logits.shape == (3, 7)
+    assert joint_values.shape == (3,)
+    assert torch.isfinite(logits).all()
+    assert torch.isfinite(values).all()
+    assert torch.allclose(logits, joint_logits, atol=1e-6)
+    assert torch.allclose(values, joint_values, atol=1e-6)
+
+    net.eval()
+    with torch.no_grad():
+        eval_logits, eval_values = net.forward_policy_value(obs)
+    assert torch.allclose(eval_logits, joint_logits.detach(), atol=1e-6)
+    assert torch.allclose(eval_values, joint_values.detach(), atol=1e-6)
+
+    default_net = SharedCNNNet()
+    out = default_net(torch.zeros(2, 4, 84, 84))
+    assert out.shape == (2, 2)
+    assert default_net.values(torch.zeros(2, 4, 84, 84)).shape == (2,)
+
+
 def test_cnn_rejects_invalid_obs_shape():
     with pytest.raises(ValueError):
         CNNPolicyNet(obs_shape=(4, 84), n_actions=2)
@@ -161,6 +189,12 @@ def test_cnn_rejects_invalid_obs_shape():
         CNNValueNet(obs_shape=(4, 84))
     with pytest.raises(ValueError):
         CNNPolicyNet(obs_shape=(4, 16, 16), n_actions=2)
+    with pytest.raises(ValueError):
+        SharedCNNNet(obs_shape=(4, 84), n_actions=2)
+    with pytest.raises(ValueError):
+        SharedCNNNet(obs_shape=(0, 64, 64), n_actions=2)
+    with pytest.raises(ValueError):
+        SharedCNNNet(obs_shape=(4, 64, 64), n_actions=0)
 
 
 from ppo.core.config import PPOConfig, PixelPPOConfig
